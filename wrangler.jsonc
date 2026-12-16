@@ -1,0 +1,9 @@
+// Cloudflare Workers configuration: serves public/ as static files, no server code.
+// Deploy with: sh scripts/deploy-cloudflare.sh
+{
+  "name": "decision-helper",
+  "compatibility_date": "2026-12-16",
+  "assets": {
+    "directory": "./public"
+  }
+}

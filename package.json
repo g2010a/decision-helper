@@ -1,0 +1,11 @@
+{
+  "name": "decision-helper",
+  "private": true,
+  "type": "module",
+  "description": "Static web app for decision trees with expected values. No build step and no runtime dependencies.",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "node scripts/serve.mjs",
+    "deploy": "sh scripts/deploy-cloudflare.sh"
+  }
+}

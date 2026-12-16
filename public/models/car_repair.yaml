@@ -1,0 +1,53 @@
+tree: car_repair
+title: Repair the car or replace it?
+objective: min            # lowest expected cost wins
+unit: USD
+
+# Shared inputs: any node value or prob can use these names.
+# level: key = shown first; detail = under "More inputs"
+inputs:
+  - { var: diagnostic_cost,     label: Diagnostic cost,               default: 1400,  group: Proceed with diagnostic, level: key }
+  - { var: incoming_repairs,    label: Incoming repair costs,         default: 12250, group: Proceed with diagnostic, level: key }
+  - { var: camshaft_repair,     label: New camshaft repair cost,      default: 3650,  group: Proceed with diagnostic, level: detail }
+  - { var: engine_repair,       label: New engine repair cost,        default: 11000, group: Proceed with diagnostic, level: detail }
+  - { var: simple_repair,       label: Simple fix repair cost,        default: 300,   group: Proceed with diagnostic, level: detail }
+  - { var: replacement_car,     label: Replacement car cost,          default: 25000, group: Buy new car,       level: key }
+  - { var: retrofit_cost,       label: Retrofitting cost,             default: 50000, group: Retrofit electric, level: key }
+  - { var: sentimental_premium, label: Sentimental premium,           default: 3750,  group: Both Buy new car and Retrofit electric, level: key }
+  - { var: selling_price,       label: Selling price (subtracted),    default: 10000, group: Both Buy new car and Retrofit electric, level: key }
+  - { var: rental_car,          label: Rental car cost,               default: 400,   group: Both Buy new car and Retrofit electric, level: detail }
+
+root:
+  label: What should I do with the car?
+  type: decision
+  children:
+
+    - label: Proceed with diagnostic
+      var: diagnostic
+      type: chance
+      value: expected + incoming_repairs
+      children:
+        - label: Harder fix
+          var: harder_fix
+          type: chance
+          prob: 0.7
+          key: true
+          children:
+            - { label: New camshaft, var: camshaft, prob: 0.5, value: camshaft_repair + diagnostic_cost }
+            - { label: New engine,   var: engine,   prob: 0.1, value: engine_repair + diagnostic_cost }
+            - label: Something in between
+              var: between
+              prob: remainder
+              value: avg(camshaft, engine)
+        - label: Simple fix
+          var: simple_fix
+          prob: remainder
+          value: simple_repair + diagnostic_cost
+
+    - label: Retrofit electric
+      var: retrofit
+      value: retrofit_cost + sentimental_premium - selling_price + rental_car
+
+    - label: Buy new car
+      var: new_car
+      value: replacement_car + sentimental_premium - selling_price + rental_car

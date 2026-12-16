@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision Helper</title>
+<meta name="description" content="Make decisions with decision trees: set your own costs and chances, see the recommendation and how it was reached.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">Decision Helper</div>
+  <button id="model-button" class="model-button" type="button" aria-haspopup="dialog">
+    <span id="model-title">Loading…</span>
+    <span id="model-badge" class="badge"></span>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
+  <nav class="segmented" aria-label="View">
+    <button type="button" data-view="run" aria-pressed="true">Run</button>
+    <button type="button" data-view="edit" aria-pressed="false">Edit YAML</button>
+  </nav>
+  <div class="spacer"></div>
+  <button id="reset-button" type="button" class="btn">Reset inputs</button>
+  <button id="share-button" type="button" class="btn primary" aria-haspopup="dialog">Share</button>
+</header>
+
+<div id="banner" class="banner" role="alert" hidden></div>
+
+<main id="run-view">
+  <section id="result" class="result card" aria-live="polite"></section>
+  <nav id="tabs" class="segmented tabs" aria-label="Section">
+    <button type="button" data-tab="inputs" aria-pressed="true">Inputs</button>
+    <button type="button" data-tab="breakdown" aria-pressed="false">Breakdown</button>
+  </nav>
+  <aside id="inputs" class="inputs card" aria-label="Inputs"></aside>
+  <section id="breakdown" class="breakdown card" aria-label="How the values roll up"></section>
+</main>
+
+<main id="edit-view" hidden>
+  <section class="editor">
+    <div class="editor-bar">
+      <label for="yaml-text" id="yaml-name">model.yaml</label>
+      <span class="muted">Checked as you type</span>
+    </div>
+    <textarea id="yaml-text" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  </section>
+  <aside class="editor-side">
+    <section class="card">
+      <h2 id="check-title">Checking…</h2>
+      <p id="check-summary" class="muted"></p>
+      <ul id="check-list" class="check-list"></ul>
+      <div class="row-buttons">
+        <button id="apply-button" type="button" class="btn primary">Run this model</button>
+        <button id="download-button" type="button" class="btn">Download .yaml</button>
+        <button id="revert-button" type="button" class="btn">Revert</button>
+      </div>
+    </section>
+    <section class="card reference">
+      <h2>Field reference</h2>
+      <dl>
+        <dt><code>label</code></dt><dd>Text shown to people for a node or input.</dd>
+        <dt><code>var</code></dt><dd>Name used in formulas. <code>camshaft</code> is that node's value; <code>camshaft.prob</code> is its chance.</dd>
+        <dt><code>value</code></dt><dd>Cost or value: a number (a default people can change), an input name, or a formula. On a chance node, <code>expected</code> is the sum of chance × child value, so <code>expected + x</code> adds a term.</dd>
+        <dt><code>prob</code></dt><dd>Chance of this node given its parent: a number from 0 to 1, an input, a formula, or <code>remainder</code> (1 minus its siblings).</dd>
+        <dt><code>weight</code></dt><dd>Use instead of <code>prob</code> for all children of a chance node: any numbers ≥ 0, divided by their total. 100, 0, 23 become 81.3%, 0%, 18.7%.</dd>
+        <dt><code>type</code></dt><dd><code>decision</code> picks the best child; <code>chance</code> averages children by chance; no children = outcome.</dd>
+        <dt><code>objective</code></dt><dd><code>min</code> for costs, <code>max</code> for values or rewards. Sets what "best" means.</dd>
+        <dt><code>inputs</code></dt><dd>Shared values: <code>var</code>, <code>label</code>, <code>default</code>, and optionally <code>unit</code>, <code>group</code> (an option's label) and <code>level</code> (<code>key</code> or <code>detail</code>). Numbers on nodes are inputs too; add <code>key: true</code> to a node to list them first.</dd>
+        <dt>Formulas</dt><dd><code>+ − * /</code>, parentheses, comparisons, <code>and or not</code>, <code>min max avg round abs if</code>.</dd>
+      </dl>
+    </section>
+  </aside>
+</main>
+
+<dialog id="open-dialog" class="dialog wide" aria-labelledby="open-title">
+  <div class="dialog-head">
+    <div>
+      <h2 id="open-title">Open a decision model</h2>
+      <p class="muted">Pick a built-in model, load one from a link, or bring your own YAML. Everything runs in your browser.</p>
+    </div>
+    <button type="button" class="icon-btn" data-close aria-label="Close">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="open-grid">
+    <section class="panel">
+      <h3>Built-in models</h3>
+      <div id="builtin-list" class="builtin-list"></div>
+    </section>
+    <section class="panel">
+      <h3>From a link</h3>
+      <form id="url-form" class="stack">
+        <label for="url-input">Address of a .yaml file</label>
+        <input id="url-input" type="url" required placeholder="https://…/model.yaml">
+        <button type="submit" class="btn primary">Load model</button>
+      </form>
+      <p class="muted small">The site hosting the file must allow other sites to read it. GitHub raw files and Gists do.</p>
+    </section>
+    <section class="panel">
+      <h3>Paste or upload YAML</h3>
+      <div class="stack">
+        <label for="paste-input">YAML</label>
+        <textarea id="paste-input" rows="5" spellcheck="false" placeholder="tree: my_decision&#10;title: …&#10;root: …"></textarea>
+        <label id="drop-zone" class="drop-zone">
+          <input id="file-input" type="file" accept=".yaml,.yml,text/yaml,text/plain">
+          <span>Drop a .yaml file here or <u>browse</u></span>
+        </label>
+        <button id="paste-button" type="button" class="btn primary">Open model</button>
+      </div>
+    </section>
+  </div>
+  <div class="ai-strip">
+    <div>
+      <strong>Have your own AI build a model</strong>
+      <p class="muted">Copy our prompt into any AI assistant, describe your decision, then paste the YAML it writes into the box above.</p>
+    </div>
+    <button id="ai-copy" type="button" class="btn dark">Copy AI prompt</button>
+  </div>
+  <div id="recent" class="recent"></div>
+</dialog>
+
+<dialog id="share-dialog" class="dialog" aria-labelledby="share-title">
+  <div class="dialog-head">
+    <h2 id="share-title">Share this model</h2>
+    <button type="button" class="icon-btn" data-close aria-label="Close">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="share-option">
+    <strong>With default values</strong>
+    <p class="muted">Anyone who opens it starts from the model's defaults and enters their own numbers.</p>
+    <div class="copy-row"><input id="link-defaults" readonly aria-label="Link with default values"><button type="button" class="btn" data-copy="link-defaults">Copy link</button></div>
+  </div>
+  <div class="share-option selected">
+    <div class="split"><strong>With my values</strong><span id="changed-note" class="accent small"></span></div>
+    <p class="muted">Opens with exactly what you see now. Bookmark it to come back to your numbers.</p>
+    <div class="copy-row"><input id="link-values" readonly aria-label="Link with my values"><button type="button" class="btn primary" data-copy="link-values">Copy link</button></div>
+  </div>
+  <p id="share-note" class="muted small">Your values sit after the <code>#</code>, so browsers don't send them to the web server.</p>
+  <div class="row-buttons">
+    <button id="share-download" type="button" class="btn">Download .yaml</button>
+    <button id="share-explain" type="button" class="btn">Copy explanation as text</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<noscript><p class="banner">Decision Helper needs JavaScript to run.</p></noscript>
+</body>
+</html>

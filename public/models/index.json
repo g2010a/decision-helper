@@ -1,0 +1,4 @@
+[
+  { "id": "car_repair", "file": "car_repair.yaml", "title": "Repair the car or replace it?", "summary": "3 options · diagnostic, retrofit or a new car" },
+  { "id": "covid_vaccination", "file": "covid_vaccination.yaml", "title": "Should I get vaccinated against COVID?", "summary": "2 options · infection, complications and testing" }
+]

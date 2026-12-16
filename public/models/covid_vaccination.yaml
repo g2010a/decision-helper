@@ -1,0 +1,64 @@
+tree: covid_vaccination
+title: Should I get vaccinated against COVID?
+objective: max            # harms are negative; the highest value wins
+unit: ""                 # set to a currency or unit, e.g. EUR
+
+inputs:
+  - { var: death_value,  label: Value of a death,              default: -1000000, level: key }
+  - { var: testing_cost, label: Testing cost (1 test a month), default: -239.88,  group: Do not vaccinate, level: key }
+
+root:
+  label: Vaccinate or not?
+  type: decision
+  children:
+
+    - label: Do not vaccinate
+      var: no_vaccinate
+      type: chance
+      children:
+        - label: Infection
+          var: nv_infection
+          type: chance
+          prob: 1
+          key: true
+          children:
+            - { label: Complications,    var: nv_comp,  prob: 0.02,      value: -6000 }
+            - { label: Death,            var: nv_death, prob: 0.0008,    value: death_value }
+            - { label: No complications, var: nv_ok,    prob: remainder, value: 0 }
+        - label: No infection       # testing only needed if unvaccinated and uninfected
+          var: nv_no_infection
+          prob: remainder
+          value: testing_cost
+
+    - label: Vaccinate
+      var: vaccinate
+      type: chance
+      children:
+        - label: Complications
+          var: v_comp
+          type: chance
+          prob: 0.000004
+          children:
+            - label: Infection
+              var: vc_infection
+              type: chance
+              weight: 100
+              children:
+                - { label: Complications,    var: vc_comp, prob: 0.0000004, value: -11000 }
+                - { label: No complications, var: vc_ok,   prob: remainder, value: -5000 }
+            - { label: No infection,  var: vc_no_infection, weight: 0,  value: 0 }
+            - { label: Death by VITT, var: vitt_death,      weight: 23, value: death_value }
+        - label: No complications
+          var: v_ok
+          type: chance
+          prob: remainder
+          children:
+            - label: Infection
+              var: vn_infection
+              type: chance
+              prob: 1
+              children:
+                - { label: Complications,    var: vn_comp, prob: 0.0000004, value: -6000 }
+                - { label: No complications, var: vn_ok,   prob: remainder, value: 0 }
+            - { label: No infection, var: vn_no_infection, prob: remainder, value: 0 }
+        - { label: Death, var: v_death, prob: 0.000001, value: death_value }
