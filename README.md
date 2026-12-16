@@ -1,103 +1,105 @@
 # Decision Helper
 
-A static web app for making decisions with decision trees. Each model is a YAML file with costs (or values), chances and formulas. People set their own numbers and see:
+### ▶ Open it: **[g2010a.github.io/decision-helper](https://g2010a.github.io/decision-helper/)**
 
-- the recommended option and how far ahead it is of the next best one,
+Make a hard choice with a decision tree. Pick a model (or bring your own), put in your own costs and chances, and see:
+
+- **the recommended option** and how far ahead it is of the next best one,
 - **what could change the decision**: the smallest single change that would make another option win,
-- **how the values roll up**: every node with its chance, value and the math behind it.
+- **how the values roll up**: every step with its chance, value and the math behind it.
 
-It runs entirely in the browser. There is no server code, no build step and no runtime dependency to update.
+Everything runs in your browser. Nothing you type is sent anywhere.
 
-## Run it locally
+## Try a built-in model
 
-```sh
-node scripts/serve.mjs        # then open http://localhost:8080/
-```
+- [Repair the car or replace it?](https://g2010a.github.io/decision-helper/?tree=car_repair)
+- [Should I get vaccinated against COVID?](https://g2010a.github.io/decision-helper/?tree=covid_vaccination)
 
-Any static file server works too; open `public/index.html` through it (browsers block ES modules from `file://`).
+## Make your own model with AI
 
-## Test
+1. Copy the prompt below (it is also behind the **Copy AI prompt** button in the app).
+2. Paste it into the AI assistant you use (Claude, ChatGPT or any other) and answer its questions about your decision.
+3. Copy the YAML it gives you. In the app, click the model name at the top, then **Paste or upload YAML**, paste it and click **Open model**.
+4. Change any number to match your situation. Use **Share** to copy a link to your model, with or without your numbers.
 
-```sh
-node --test tests/*.test.mjs
-```
+<details>
+<summary><strong>The prompt</strong> (click to expand)</summary>
 
-The tests check the built-in models against hand calculations (car repair: diagnostic 17,838.50, 1,311.50 below buying a new car; COVID vaccination: vaccinate ahead by 918.23), the "what could change the decision" results, validation messages, the AI prompt's example and share links.
+````text
+You are helping me build a decision model for the "Decision Helper" app. The goal is one YAML file in the format below.
 
-## Deploy to Cloudflare
+STEP 1: INTERVIEW ME FIRST
+Before writing any YAML, ask me short questions (at most 8, in one message) to learn:
+- the decision, and the options I am choosing between
+- whether lower is better (costs, time) or higher is better (rewards), and the unit
+- for each option: what could happen, how likely each thing is, and what it would cost or return
+- costs or rewards that apply to more than one option (for example, a rental car)
+If I don't know a number, propose a reasonable default and say what it is based on. Defaults are only starting points; I will adjust every number in the app.
 
-```sh
-sh scripts/deploy-cloudflare.sh
-```
+STEP 2: WRITE THE YAML
+- Top level: tree (snake_case id), title (the question), objective (min or max), unit, inputs, root.
+- inputs: values used in more than one place, or that I named. Each has var, label, default, and optionally unit, group (the label of the option it belongs to) and level (key or detail). Mark as key the 3 to 6 inputs that most affect the result; everything else is detail.
+- root: a node with type: decision whose children are the options.
+- Every node has a label (plain words) and a var (snake_case, unique in the file).
+- Decision node (type: decision): picks the best child by the objective. Its children have no prob.
+- Chance node (type: chance): its value is "expected", the sum of prob × child value. To add a cost or reward on top, write value: expected + some_var.
+- Outcome node (no children): value is a number, an input var, or a formula.
+- prob: a number from 0 to 1, an input var, a formula, or remainder (1 minus its siblings). Use remainder for at most one child per chance node. A chance node's children must add up to 1.
+- weight: instead of prob, all children of a chance node may use weight, any numbers 0 or more; the app divides each by their total. Use this when relative likelihoods are easier to state than percentages.
+- A number written directly on a node becomes an editable default. Add key: true to a node whose numbers belong among the key inputs.
+- Formulas may use + - * /, parentheses, comparisons, and/or/not, min, max, avg, round, abs, if(condition, a, b), input vars, node vars (the node's value) and node.prob. Quote any formula that contains a comma inside { } braces.
+- To count a reward when objective is min, subtract it, for example: value: new_car_price - sale_price. With objective max, write harms as negative numbers.
+- Keep it to 5 levels deep and 30 editable values unless I ask for more.
 
-This runs the tests, then `npx wrangler@4 deploy`, which uploads `public/` as a Cloudflare Worker with static assets (configured in `wrangler.jsonc`). Before the first deploy, either run `npx wrangler@4 login`, or set `CLOUDFLARE_API_TOKEN` (permission: Workers Scripts: Edit) and, if needed, `CLOUDFLARE_ACCOUNT_ID`. Security headers are in `public/_headers`.
+STEP 3: CHECK BEFORE ANSWERING
+- every var used in a formula is defined, with no circular references
+- each chance node's probabilities add up to 1 at the defaults
+- calculate each option's value at the defaults
 
-## Deploy to GitHub Pages
+ANSWER FORMAT
+The YAML in one code block, then a short list: each option's value at the defaults, the recommended option, and its margin over the next best. Nothing else.
 
-`.github/workflows/pages.yml` runs the tests and publishes `public/` on every push to `main` (or by hand from the Actions tab). Once, in the repository's Settings → Pages, set Source to "GitHub Actions". The site is then at `https://<user>.github.io/decision-helper/`.
-
-GitHub Pages ignores `public/_headers`. The content security policy and referrer policy are also set with `<meta>` tags in `index.html`; `frame-ancestors`, `nosniff`, `Permissions-Policy` and the long font cache apply only on Cloudflare.
-
-## Models
-
-Built-in models live in `public/models/` and are listed in `public/models/index.json`. People can also open a model from a URL, paste or upload YAML, or edit any model in the app.
-
-The format is documented in [docs/schema.md](docs/schema.md). In short:
-
+EXAMPLE
 ```yaml
 tree: car_repair
 title: Repair the car or replace it?
-objective: min                # min: lowest cost wins; max: highest value wins
+objective: min
 unit: USD
-inputs:                       # shared values people can change
+inputs:
   - { var: incoming_repairs, label: Incoming repair costs, default: 12250, group: Proceed with diagnostic, level: key }
 root:
   label: What should I do with the car?
-  type: decision              # picks the best child
+  type: decision
   children:
     - label: Proceed with diagnostic
-      type: chance            # sum of chance × child value
+      var: diagnostic
+      type: chance
       value: expected + incoming_repairs
       children:
-        - { label: Simple fix, prob: 0.3, value: 1700 }
-        - { label: Harder fix, prob: remainder, value: 7255 }
-    - { label: Buy new car, value: 19150 }
+        - label: Harder fix
+          var: harder_fix
+          type: chance
+          prob: 0.7
+          key: true
+          children:
+            - { label: New camshaft, var: camshaft, prob: 0.5, value: 5050 }
+            - { label: New engine, var: engine, prob: 0.1, value: 12400 }
+            - { label: Something in between, var: between, prob: remainder, value: "avg(camshaft, engine)" }
+        - { label: Simple fix, var: simple_fix, prob: remainder, value: 1700 }
+    - { label: Retrofit electric, var: retrofit, value: 44150 }
+    - { label: Buy new car, var: new_car, value: 19150 }
 ```
+Values at defaults: Proceed with diagnostic 17,838.50; Buy new car 19,150; Retrofit electric 44,150. Recommended: Proceed with diagnostic, 1,311.50 below Buy new car.
+````
 
-`public/ai-prompt.txt` is a prompt visitors can give their own AI assistant to build a model (the "Copy AI prompt" button in the app).
+</details>
 
-## Share links
+You can also write or edit a model by hand with **Edit YAML** in the app. The format is described in [docs/schema.md](docs/schema.md).
 
-| Model | Link |
-|---|---|
-| Built-in | `?tree=car_repair` |
-| At a URL | `?url=https://…/model.yaml` |
-| Anything else | `#m=<YAML compressed with deflate, base64url>` |
+## Privacy
 
-People's own values are added after `#` as `input=value` pairs, for example `#replacement_car=23000&harder_fix.prob=0.8`, so a link can open with the defaults or with someone's numbers (useful for bookmarks). Everything after `#` stays in the browser.
+Models and your numbers stay in your browser. In a share link, your numbers and any model you pasted come after the `#`, a part of the address that browsers never send to the web server, so only the people you give the link to can see them.
 
-## Project layout
+---
 
-```
-public/                 everything that is deployed
-  index.html, app.css, app.js
-  engine/expr.js        formula parser and interpreter (no eval)
-  engine/model.js       reads and checks YAML models
-  engine/evaluate.js    calculates the tree; finds what could change the decision
-  engine/share.js       share links and compression
-  ui/format.js          number formatting
-  models/               built-in models
-  vendor/js-yaml.mjs    js-yaml 4.1.0 (MIT), vendored as one file
-  fonts/                Atkinson Hyperlegible Next and Mono (SIL OFL), self-hosted
-  ai-prompt.txt         prompt for building models with an AI assistant
-scripts/serve.mjs       local server, no dependencies
-scripts/deploy-cloudflare.sh
-tests/                  node:test tests, no dependencies
-```
-
-## Built to last
-
-- Plain HTML, CSS and JavaScript modules that browsers run directly; nothing to compile.
-- The only third-party code is js-yaml 4.1.0, copied into `public/vendor/`, and the two fonts in `public/fonts/`. Nothing is fetched from other sites at runtime.
-- Compression uses the browser's built-in `CompressionStream`.
-- Node.js is needed only to run the tests, the local server and the deploy script.
+Developers: see [docs/development.md](docs/development.md).

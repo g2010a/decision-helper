@@ -146,6 +146,14 @@ test('the example in the AI prompt is a valid model', () => {
   close(r.next.value - r.best.value, 1311.5);
 });
 
+test('the README shows the current AI prompt', () => {
+  const prompt = readFileSync(new URL('../public/ai-prompt.txt', import.meta.url), 'utf8').trim();
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const block = /````text\n([\s\S]*?)\n````/.exec(readme);
+  assert.ok(block, 'README has a ````text block');
+  assert.equal(block[1].trim(), prompt);
+});
+
 test('built-in index lists files that exist and parse', () => {
   const index = JSON.parse(read('index.json'));
   for (const b of index) {
