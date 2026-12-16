@@ -32,6 +32,12 @@ sh scripts/deploy-cloudflare.sh
 
 This runs the tests, then `npx wrangler@4 deploy`, which uploads `public/` as a Cloudflare Worker with static assets (configured in `wrangler.jsonc`). Before the first deploy, either run `npx wrangler@4 login`, or set `CLOUDFLARE_API_TOKEN` (permission: Workers Scripts: Edit) and, if needed, `CLOUDFLARE_ACCOUNT_ID`. Security headers are in `public/_headers`.
 
+## Deploy to GitHub Pages
+
+`.github/workflows/pages.yml` runs the tests and publishes `public/` on every push to `main` (or by hand from the Actions tab). Once, in the repository's Settings → Pages, set Source to "GitHub Actions". The site is then at `https://<user>.github.io/decision-helper/`.
+
+GitHub Pages ignores `public/_headers`. The content security policy and referrer policy are also set with `<meta>` tags in `index.html`; `frame-ancestors`, `nosniff`, `Permissions-Policy` and the long font cache apply only on Cloudflare.
+
 ## Models
 
 Built-in models live in `public/models/` and are listed in `public/models/index.json`. People can also open a model from a URL, paste or upload YAML, or edit any model in the app.

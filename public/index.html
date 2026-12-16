@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Same policy as public/_headers, for hosts that ignore that file (GitHub Pages). frame-ancestors only works as a header. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Decision Helper</title>
 <meta name="description" content="Make decisions with decision trees: set your own costs and chances, see the recommendation and how it was reached.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
